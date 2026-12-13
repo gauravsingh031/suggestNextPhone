@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/backend/">
+    <Project Path="src/backend/Nivora.PhoneAdvisor.Api/Nivora.PhoneAdvisor.Api.csproj" />
+    <Project Path="src/backend/Nivora.PhoneAdvisor.Application/Nivora.PhoneAdvisor.Application.csproj" />
+    <Project Path="src/backend/Nivora.PhoneAdvisor.Domain/Nivora.PhoneAdvisor.Domain.csproj" />
+    <Project Path="src/backend/Nivora.PhoneAdvisor.Infrastructure/Nivora.PhoneAdvisor.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Nivora.PhoneAdvisor.UnitTests/Nivora.PhoneAdvisor.UnitTests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Nivora Phone Advisor",
+  "description": "Compare smartphone listings using the Nivora API.",
+  "version": "0.1.0",
+  "permissions": ["activeTab", "scripting"],
+  "host_permissions": ["http://localhost:5080/*"],
+  "action": {
+    "default_title": "Nivora Phone Advisor",
+    "default_popup": "popup.html"
+  }
+}

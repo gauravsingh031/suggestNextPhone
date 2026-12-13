@@ -1,0 +1,47 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: nivora
+      POSTGRES_USER: nivora
+      POSTGRES_PASSWORD: nivora_dev_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - nivora_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nivora -d nivora"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: src/backend/Nivora.PhoneAdvisor.Api/Dockerfile
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=nivora;Username=nivora;Password=nivora_dev_password
+      Cors__WebOrigin: http://localhost:8081
+      YouTube__ApiKey: ""
+      Gemini__ApiKey: ""
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "5080:8080"
+
+  web:
+    build:
+      context: src/frontend/nivora-phone-advisor-web
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "8081:80"
+
+volumes:
+  nivora_postgres:

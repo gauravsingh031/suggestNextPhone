@@ -1,0 +1,14 @@
+body { margin: 0; width: 340px; background: #f4f6f2; color: #18211d; font-family: Inter, system-ui, sans-serif; }
+.popup-shell { padding: 16px; }
+header { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+.mark { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; background: #153d2d; color: white; }
+.primary { width: 100%; border: 0; border-radius: 10px; background: #153d2d; color: white; padding: 11px; font-weight: 800; cursor: pointer; }
+.status { border-radius: 8px; background: #fff1ed; color: #8a4332; padding: 8px; font-size: 12px; }
+.brand { color: #557d69; font-size: 11px; font-weight: 800; text-transform: uppercase; }
+h1 { margin: 4px 0 8px; font-size: 20px; }
+h2 { font-size: 13px; }
+.confidence { color: #557d69; font-size: 12px; }
+.alternative { border-top: 1px solid #dde3dc; padding: 8px 0; font-size: 12px; }
+form { margin: 12px 0; }
+input { width: 100%; border: 1px solid #dde3dc; border-radius: 8px; padding: 9px; box-sizing: border-box; }
+a { color: #315d48; font-size: 12px; font-weight: 800; }
