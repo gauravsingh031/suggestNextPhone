@@ -32,10 +32,15 @@ public sealed class SmartphoneRepository(PhoneAdvisorDbContext dbContext) : ISma
             query = query.Where(x => x.Variants.Any(v => v.RAMGb == request.RAMGb.Value));
         if (request.StorageGb.HasValue)
             query = query.Where(x => x.Variants.Any(v => v.StorageGb == request.StorageGb.Value));
-        if (request.MinPrice.HasValue)
-            query = query.Where(x => x.Variants.Any(v => v.Prices.Any(p => p.Price >= request.MinPrice.Value)));
-        if (request.MaxPrice.HasValue)
-            query = query.Where(x => x.Variants.Any(v => v.Prices.Any(p => p.Price <= request.MaxPrice.Value)));
+        if (request.MinPrice.HasValue || request.MaxPrice.HasValue)
+        {
+            // Both bounds must hold for the SAME price record, otherwise a phone with one
+            // price below the range and another above it would wrongly match.
+            var min = request.MinPrice;
+            var max = request.MaxPrice;
+            query = query.Where(x => x.Variants.Any(v => v.Prices.Any(p =>
+                (min == null || p.Price >= min) && (max == null || p.Price <= max))));
+        }
         if (request.BrandNames is { Count: > 0 })
             query = query.Where(x => request.BrandNames.Any(
                 brand => EF.Functions.ILike(x.Brand.Name, $"%{brand.Trim()}%")));

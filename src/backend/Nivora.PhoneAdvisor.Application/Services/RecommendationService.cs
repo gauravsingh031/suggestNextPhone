@@ -60,14 +60,10 @@ public sealed class RecommendationService(ISmartphoneRepository repository) : IR
             var confidence = availableWeight == 0 ? 0.1m : Math.Round(Math.Min(0.95m, 0.35m + availableWeight * 0.6m), 2);
 
             var strengths = categoryScores.Where(x => x.Score >= 75)
-                .Select(x => $"{x.Category} evidence scores well").Take(3).ToList();
+                .Select(x => $"{x.Category}: {x.EvidenceStatus.ToLowerInvariant()} scores well").Take(3).ToList();
             var weaknesses = categoryScores.Where(x => x.Score is < 60)
-                .Select(x => $"{x.Category} evidence is limited or weaker").Take(3).ToList();
-            var budgetText = phone.LowestPrice.HasValue
-                ? $"matches the requested budget at INR {phone.LowestPrice:0}"
-                : "has no verified price";
-            var explanation = $"{phone.Brand} {phone.Model} {budgetText}. Ranking uses available specifications only; " +
-                              "missing camera, software, and review evidence is clearly identified.";
+                .Select(x => $"{x.Category}: {x.EvidenceStatus.ToLowerInvariant()} scores low").Take(3).ToList();
+            var explanation = BuildExplanation(phone, request, categoryScores, priorities);
 
             return new RecommendationDto(
                 phone.Id, phone.Brand, phone.Model, phone.LowestPrice,
@@ -80,6 +76,49 @@ public sealed class RecommendationService(ISmartphoneRepository repository) : IR
         .ToList();
 
         return ranked;
+    }
+
+    private static string BuildExplanation(
+        SmartphoneSummaryDto phone,
+        RecommendationSearchRequest request,
+        IReadOnlyList<CategoryScoreDto> categories,
+        int[] priorities)
+    {
+        var parts = new List<string>();
+        var name = $"{phone.Brand} {phone.Model}";
+
+        // Budget: only claim a match when the verified price is actually inside the range.
+        var hasBudget = request.MinBudget.HasValue || request.MaxBudget.HasValue;
+        if (!phone.LowestPrice.HasValue)
+            parts.Add($"{name} has no verified price on record, so the budget could not be checked.");
+        else if (!hasBudget)
+            parts.Add($"{name} is listed at INR {phone.LowestPrice:0} (no budget was specified).");
+        else if ((request.MinBudget is null || phone.LowestPrice >= request.MinBudget) &&
+                 (request.MaxBudget is null || phone.LowestPrice <= request.MaxBudget))
+            parts.Add($"{name} is listed at INR {phone.LowestPrice:0}, within your budget.");
+        else
+            parts.Add($"{name} has a price within your budget, but its lowest listed price is INR {phone.LowestPrice:0}.");
+
+        if (phone.PriceVerifiedAt.HasValue)
+            parts.Add($"Price last checked {phone.PriceVerifiedAt:yyyy-MM-dd}; current availability is not verified.");
+
+        var scored = categories.Where(x => x.Score.HasValue).Select(x => x.Category).ToList();
+        if (scored.Count > 0)
+            parts.Add($"Scored from advertised specifications only ({string.Join(", ", scored)}); no review evidence was used.");
+
+        var unscored = categories.Where(x => !x.Score.HasValue).Select(x => x.Category).ToList();
+        if (unscored.Count > 0)
+            parts.Add($"Not scored (no data): {string.Join(", ", unscored)}.");
+
+        var importantUnscored = categories
+            .Select((category, index) => (category, priority: priorities[index]))
+            .Where(x => !x.category.Score.HasValue && x.priority >= 50)
+            .Select(x => x.category.Category)
+            .ToList();
+        if (importantUnscored.Count > 0)
+            parts.Add($"Warning: {string.Join(", ", importantUnscored)} are high priorities for you (50%+) but could not be evaluated, so this ranking is incomplete.");
+
+        return string.Join(" ", parts);
     }
 
     public async Task<IReadOnlyList<SmartphoneSummaryDto>> CompareAsync(

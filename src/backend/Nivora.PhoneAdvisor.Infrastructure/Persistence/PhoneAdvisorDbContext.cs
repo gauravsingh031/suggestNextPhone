@@ -103,7 +103,7 @@ public sealed class PhoneAdvisorDbContext(DbContextOptions<PhoneAdvisorDbContext
             new { Id = Guid.Parse("10000000-0000-0000-0000-000000000001"), BrandId = samsung, Model = "Galaxy A35 5G", Os = "Android", Processor = "Exynos 1380", Battery = 5000, Charging = 25, Display = 6.6m, Refresh = 120, Release = new DateOnly(2024, 3, 11), Price = 27999m },
             new { Id = Guid.Parse("10000000-0000-0000-0000-000000000002"), BrandId = xiaomi, Model = "Redmi Note 13 Pro+", Os = "Android", Processor = "MediaTek Dimensity 7200 Ultra", Battery = 5000, Charging = 120, Display = 6.67m, Refresh = 120, Release = new DateOnly(2024, 1, 4), Price = 31999m },
             new { Id = Guid.Parse("10000000-0000-0000-0000-000000000003"), BrandId = google, Model = "Pixel 8a", Os = "Android", Processor = "Google Tensor G3", Battery = 4492, Charging = 18, Display = 6.1m, Refresh = 120, Release = new DateOnly(2024, 5, 7), Price = 49999m },
-            new { Id = Guid.Parse("10000000-0000-0000-0000-000000000004"), BrandId = oneplus, Model = "Nord CE 3", Os = "Android", Processor = "Qual Qualcomm Snapdragon 782G", Battery = 5000, Charging = 80, Display = 6.7m, Refresh = 120, Release = new DateOnly(2023, 7, 1), Price = 24999m }
+            new { Id = Guid.Parse("10000000-0000-0000-0000-000000000004"), BrandId = oneplus, Model = "Nord CE 3", Os = "Android", Processor = "Qualcomm Snapdragon 782G", Battery = 5000, Charging = 80, Display = 6.7m, Refresh = 120, Release = new DateOnly(2023, 7, 1), Price = 24999m }
         };
 
         foreach (var phone in seedPhones)

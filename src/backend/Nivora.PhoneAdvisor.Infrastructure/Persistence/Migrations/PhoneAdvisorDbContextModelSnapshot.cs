@@ -312,7 +312,7 @@ namespace Nivora.PhoneAdvisor.Infrastructure.Persistence.Migrations
                             DisplaySizeInches = 6.7m,
                             Model = "Nord CE 3",
                             OperatingSystem = "Android",
-                            Processor = "Qual Qualcomm Snapdragon 782G",
+                            Processor = "Qualcomm Snapdragon 782G",
                             RefreshRateHz = 120,
                             ReleaseDate = new DateOnly(2023, 7, 1),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))

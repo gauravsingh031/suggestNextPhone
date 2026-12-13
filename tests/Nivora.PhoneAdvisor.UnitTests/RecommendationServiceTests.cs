@@ -33,6 +33,40 @@ public sealed class RecommendationServiceTests
     }
 
     [Fact]
+    public async Task SearchAsync_DoesNotClaimBudgetMatchWhenPriceIsOutsideBudget()
+    {
+        // Repository returns a phone with a price below the requested minimum (e.g. it also has a pricier listing).
+        var cheap = Phone("10000000-0000-0000-0000-000000000001", "A", 15000, 5000);
+        var repository = new Mock<ISmartphoneRepository>();
+        repository.Setup(x => x.SearchAsync(It.IsAny<SmartphoneSearchRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PagedResultDto<SmartphoneSummaryDto>([cheap], 1, 100, 1));
+        var service = new RecommendationService(repository.Object);
+
+        var result = await service.SearchAsync(
+            new RecommendationSearchRequest(20000, 30000, null, 20, 20, 20, 20, 20), CancellationToken.None);
+
+        Assert.DoesNotContain("within your budget.", result[0].Explanation);
+        Assert.Contains("lowest listed price is INR 15000", result[0].Explanation);
+    }
+
+    [Fact]
+    public async Task SearchAsync_WarnsWhenHighPriorityCategoriesCannotBeScored()
+    {
+        var phone = Phone("10000000-0000-0000-0000-000000000001", "A", 25000, 5000);
+        var repository = new Mock<ISmartphoneRepository>();
+        repository.Setup(x => x.SearchAsync(It.IsAny<SmartphoneSearchRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PagedResultDto<SmartphoneSummaryDto>([phone], 1, 100, 1));
+        var service = new RecommendationService(repository.Object);
+
+        var result = await service.SearchAsync(
+            new RecommendationSearchRequest(20000, 30000, null, 90, 85, 40, 70, 80), CancellationToken.None);
+
+        Assert.Contains("within your budget.", result[0].Explanation);
+        Assert.Contains("Not scored (no data): Camera, Software.", result[0].Explanation);
+        Assert.Contains("Camera, Software are high priorities for you (50%+) but could not be evaluated", result[0].Explanation);
+    }
+
+    [Fact]
     public async Task CompareAsync_ReturnsUniqueExistingPhonesAndLimitsInput()
     {
         var first = Phone("10000000-0000-0000-0000-000000000001", "A", 24999, 5000);
