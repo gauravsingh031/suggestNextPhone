@@ -26,8 +26,8 @@ services:
       ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=nivora;Username=nivora;Password=nivora_dev_password
       Database__MigrateOnStartup: "true"
       Cors__WebOrigin: http://localhost:8081
-      YouTube__ApiKey: ""
-      Gemini__ApiKey: ""
+      YouTube__ApiKey: ${YOUTUBE_API_KEY:-}
+      Gemini__ApiKey: ${GEMINI_API_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy
