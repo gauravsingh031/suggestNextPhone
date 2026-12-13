@@ -63,6 +63,30 @@ namespace Nivora.PhoneAdvisor.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nivora.PhoneAdvisor.Domain.Entities.RecommendationHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RecommendedSmartphones")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("SearchCriteria")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.ToTable("RecommendationHistories");
+                });
+
             modelBuilder.Entity("Nivora.PhoneAdvisor.Domain.Entities.Review", b =>
                 {
                     b.Property<Guid>("Id")
@@ -106,9 +130,7 @@ namespace Nivora.PhoneAdvisor.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("PublishedAt");
 
-                    b.HasIndex("SmartphoneId");
-
-                    b.HasIndex("Source", "ExternalReviewId")
+                    b.HasIndex("SmartphoneId", "Source", "ExternalReviewId")
                         .IsUnique();
 
                     b.ToTable("Reviews");

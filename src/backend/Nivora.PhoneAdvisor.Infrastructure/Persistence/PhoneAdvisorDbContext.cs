@@ -13,6 +13,7 @@ public sealed class PhoneAdvisorDbContext(DbContextOptions<PhoneAdvisorDbContext
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<ReviewInsight> ReviewInsights => Set<ReviewInsight>();
     public DbSet<ReviewAnalysis> ReviewAnalyses => Set<ReviewAnalysis>();
+    public DbSet<RecommendationHistory> RecommendationHistories => Set<RecommendationHistory>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -51,7 +52,8 @@ public sealed class PhoneAdvisorDbContext(DbContextOptions<PhoneAdvisorDbContext
 
         modelBuilder.Entity<Review>(entity =>
         {
-            entity.HasIndex(x => new { x.Source, x.ExternalReviewId }).IsUnique();
+            // Unique per smartphone: one video can legitimately review several phones.
+            entity.HasIndex(x => new { x.SmartphoneId, x.Source, x.ExternalReviewId }).IsUnique();
             entity.HasIndex(x => x.PublishedAt);
             entity.Property(x => x.Source).HasMaxLength(100);
             entity.Property(x => x.SourceUrl).HasMaxLength(2048);
@@ -80,6 +82,13 @@ public sealed class PhoneAdvisorDbContext(DbContextOptions<PhoneAdvisorDbContext
                 .WithMany()
                 .HasForeignKey(x => x.SmartphoneId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<RecommendationHistory>(entity =>
+        {
+            entity.HasIndex(x => x.CreatedAt);
+            entity.Property(x => x.SearchCriteria).HasColumnType("jsonb");
+            entity.Property(x => x.RecommendedSmartphones).HasColumnType("jsonb");
         });
 
         SeedDevelopmentData(modelBuilder);

@@ -1,9 +1,14 @@
+using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Nivora.PhoneAdvisor.Application.Abstractions;
 using Nivora.PhoneAdvisor.Application.Dtos;
 
 namespace Nivora.PhoneAdvisor.Application.Services;
 
-public sealed class RecommendationService(ISmartphoneRepository repository) : IRecommendationService
+public sealed class RecommendationService(
+    ISmartphoneRepository repository,
+    IRecommendationHistoryRepository? history = null,
+    ILogger<RecommendationService>? logger = null) : IRecommendationService
 {
     public async Task<IReadOnlyList<RecommendationDto>> SearchAsync(
         RecommendationSearchRequest request,
@@ -75,7 +80,35 @@ public sealed class RecommendationService(ISmartphoneRepository repository) : IR
         .Take(3)
         .ToList();
 
+        await RecordHistoryAsync(request, ranked, cancellationToken);
         return ranked;
+    }
+
+    /// <summary>
+    /// Stores the search criteria and the recommended phone ids. Only the preference values are kept —
+    /// no user identifiers — and a storage failure never breaks the recommendation itself.
+    /// </summary>
+    private async Task RecordHistoryAsync(
+        RecommendationSearchRequest request,
+        IReadOnlyList<RecommendationDto> ranked,
+        CancellationToken cancellationToken)
+    {
+        if (history is null) return;
+        try
+        {
+            await history.AddAsync(
+                JsonSerializer.Serialize(request),
+                JsonSerializer.Serialize(ranked.Select(x => x.SmartphoneId)),
+                cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger?.LogWarning(exception, "Could not record recommendation history.");
+        }
     }
 
     private static string BuildExplanation(

@@ -1,15 +1,41 @@
+using System.Text.RegularExpressions;
 using Nivora.PhoneAdvisor.Application.Abstractions;
 using Nivora.PhoneAdvisor.Application.Dtos;
 
 namespace Nivora.PhoneAdvisor.Application.Services;
 
-public sealed class RuleBasedAnalysisProvider : IAiAnalysisProvider, IReviewAnalysisService
+/// <summary>
+/// Deterministic keyword/lexicon analysis. It works per clause (so "great battery, but it heats"
+/// is split), handles simple negation, counts each review once per category and keeps the
+/// quoted sentence as evidence. It is a basic heuristic, not equivalent to AI analysis.
+/// </summary>
+public sealed partial class RuleBasedAnalysisProvider : IAiAnalysisProvider, IReviewAnalysisService
 {
-    private static readonly string[] Categories =
-    [
-        "Camera", "Battery", "Gaming", "Display", "Software",
-        "Heating", "Connectivity", "Build quality", "Long-term ownership"
-    ];
+    public const string Mode = "Basic keyword analysis (not AI)";
+    private const decimal ConfidenceCap = 0.7m;
+
+    private static Regex R(string pattern) =>
+        new(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    private static readonly Regex ClauseSplit = R(
+        @"(?<=[.!?;\n])\s+|\s*,?\s+\b(?:but|however|although|though|yet|whereas)\b\s+");
+
+    private static readonly Regex PositiveTerms = R(
+        @"\b(excellent|good|great|best|amazing|awesome|superb|stellar|impressive|smooth|fast|snappy|sharp|bright|vibrant|solid|sturdy|premium|reliable|stable|nice|fantastic|love|loved|perfect|crisp|accurate|decent|brilliant|strong|minimal|negligible|cool|lasts?|lasting|all[- ]day|day[- ]long|more than a day|two days|2 days)\b");
+
+    // Unconditionally negative words (still flipped by a preceding negator, e.g. "not hot").
+    private static readonly Regex NegativeTerms = R(
+        @"\b(bad|poor|terrible|awful|horrible|worst|worse|disappointing|disappointed|mediocre|weak|slow|laggy|stutter\w*|buggy|crash\w*|drains?|draining|dim|grainy|blurry|noisy|flimsy|cheap|creak\w*|unreliable|unstable|overheat\w*|heats|heated|hot|warm|lacking|lacks)\b");
+
+    // Nouns that are negative on their own ("heating is bad") but neutral/positive when
+    // qualified ("heating is minimal", "no heating"). Counted only when nothing else offsets them.
+    private static readonly Regex ProblemNouns = R(
+        @"\b(heat|heating|lag|lags|issues?|problems?|bugs?|glitch\w*|bloatware|ads|complaints?)\b");
+
+    private static readonly Regex Negators = R(
+        @"^(no|not|never|without|hardly|barely|zero|nothing|cannot|isn'?t|doesn'?t|don'?t|didn'?t|wasn'?t|aren'?t|can'?t|won'?t)$");
+
+    private static readonly Regex TokenRegex = R(@"[a-z0-9']+");
 
     public Task<ReviewAnalysisResult> AnalyzeAsync(
         IReadOnlyList<ReviewDto> reviews,
@@ -20,79 +46,75 @@ public sealed class RuleBasedAnalysisProvider : IAiAnalysisProvider, IReviewAnal
         IReadOnlyList<ReviewDto> reviews,
         CancellationToken cancellationToken)
     {
-        var uniqueReviews = reviews
-            .GroupBy(review => $"{review.Source}|{review.ExternalReviewId}|{review.SourceUrl}")
-            .Select(group => group.First())
-            .ToList();
+        var unique = ReviewAggregator.Deduplicate(reviews);
+        var observations = new List<ReviewObservation>();
 
-        var categories = Categories.Select(category =>
+        for (var index = 0; index < unique.Count; index++)
         {
-            var positive = 0;
-            var negative = 0;
-            var neutral = 0;
-            var evidence = new List<string>();
+            cancellationToken.ThrowIfCancellationRequested();
+            var review = unique[index];
+            // Titles of comment-sourced reviews are the video title; counting them for every comment
+            // would inflate support, so the body is analysed and the title only if there is no body.
+            var text = string.IsNullOrWhiteSpace(review.Content) ? review.Title : review.Content;
 
-            foreach (var review in uniqueReviews)
+            foreach (var clause in ClauseSplit.Split(text).Select(c => c.Trim()).Where(c => c.Length > 0))
             {
-                if (!review.Content.Contains(categoryKeyword(category), StringComparison.OrdinalIgnoreCase) &&
-                    !review.Title.Contains(categoryKeyword(category), StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                var text = $"{review.Title}. {review.Content}";
-                var sentiment = GetSentiment(text, category);
-                if (sentiment == "positive") positive++;
-                else if (sentiment == "negative") negative++;
-                else neutral++;
-
-                evidence.Add($"{review.Source}: {review.SourceUrl}");
+                var categories = ReviewAspectLexicon.CategoriesMentionedIn(clause).ToList();
+                if (categories.Count == 0) continue;
+                var sentiment = ScoreClause(clause);
+                observations.AddRange(categories.Select(category =>
+                    new ReviewObservation(index, category, sentiment, 1m, clause)));
             }
+        }
 
-            var count = positive + negative + neutral;
-            var summary = count == 0
-                ? "Insufficient review evidence"
-                : $"{positive} positive, {negative} negative, and {neutral} neutral observations";
-            var confidence = count == 0
-                ? 0m
-                : Math.Round(Math.Min(0.95m, 0.3m + count * 0.1m), 2);
-
-            return new ReviewCategoryResult(
-                category,
-                positive,
-                negative,
-                neutral,
-                confidence,
-                evidence.Distinct().Take(10).ToList(),
-                summary);
-        }).ToList();
-
-        return Task.FromResult(new ReviewAnalysisResult(
-            "Rule-based deterministic analysis",
-            categories,
-            uniqueReviews));
+        var categoryResults = ReviewAggregator.Build(unique, observations, ConfidenceCap);
+        return Task.FromResult(new ReviewAnalysisResult(Mode, categoryResults, unique, IsBasicAnalysis: true));
     }
 
-    private static string categoryKeyword(string category) => category switch
+    internal static string ScoreClause(string clause)
     {
-        "Camera" => "camera",
-        "Battery" => "battery",
-        "Gaming" => "gaming",
-        "Display" => "display",
-        "Software" => "software",
-        "Heating" => "heat",
-        "Connectivity" => "network",
-        "Build quality" => "build",
-        "Long-term ownership" => "long-term",
-        _ => category
-    };
+        var lower = clause.ToLowerInvariant();
+        var tokens = TokenRegex.Matches(lower).Select(m => m.Value).ToList();
+        int positive = 0, negative = 0;
+        var hasNegatedOrPositive = false;
+        var problemNounHits = 0;
 
-    private static string GetSentiment(string text, string category)
-    {
-        var positiveTerms = new[] { "excellent", "good", "great", "best", "amazing", "positive", "smooth", "fast", "excellent battery", "day-long", "cool", "minimal", "low heat" };
-        var negativeTerms = new[] { "bad", "poor", "heats", "heating", "warm", "bug", "issue", "problem", "drain", "slow", "disappointing" };
-        var positive = positiveTerms.Count(term => text.Contains(term, StringComparison.OrdinalIgnoreCase));
-        var negative = negativeTerms.Count(term => text.Contains(term, StringComparison.OrdinalIgnoreCase));
-        if (positive > negative) return "positive";
-        if (negative > positive) return "negative";
-        return "neutral";
+        for (var i = 0; i < tokens.Count; i++)
+        {
+            var token = tokens[i];
+            var negated = Enumerable.Range(Math.Max(0, i - 3), i - Math.Max(0, i - 3))
+                .Any(j => Negators.IsMatch(tokens[j]));
+
+            if (PositiveTerms.IsMatch(token))
+            {
+                if (negated) negative++; else positive++;
+                hasNegatedOrPositive = true;
+            }
+            else if (NegativeTerms.IsMatch(token))
+            {
+                if (negated) { positive++; hasNegatedOrPositive = true; } else negative++;
+            }
+            else if (ProblemNouns.IsMatch(token))
+            {
+                if (negated) { positive++; hasNegatedOrPositive = true; } else problemNounHits++;
+            }
+        }
+
+        // Multi-word positives ("more than a day", "all day") are not single tokens.
+        if (MultiWordPositive().IsMatch(lower) && !tokens.Any(t => Negators.IsMatch(t)))
+        {
+            positive++;
+            hasNegatedOrPositive = true;
+        }
+
+        if (problemNounHits > 0 && !hasNegatedOrPositive)
+            negative += problemNounHits;
+
+        if (positive > negative) return ReviewAggregator.Positive;
+        if (negative > positive) return ReviewAggregator.Negative;
+        return ReviewAggregator.Neutral;
     }
+
+    [GeneratedRegex(@"\b(more than a day|all[- ]day|day[- ]long|two days|2 days)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex MultiWordPositive();
 }

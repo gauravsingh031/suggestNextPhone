@@ -64,6 +64,11 @@ builder.Services.AddHttpClient("Gemini", client =>
 builder.Services.AddScoped<IReviewProvider, YouTubeReviewProvider>();
 builder.Services.AddScoped<IReviewAnalysisService, RuleBasedAnalysisProvider>();
 builder.Services.AddScoped<IAiAnalysisProvider, GeminiAnalysisProvider>();
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton(sp => new GeminiRateLimiter(
+    builder.Configuration.GetValue("Gemini:MaxRequestsPerMinute", 10)));
+builder.Services.AddScoped<IReviewRepository, ReviewRepository>();
+builder.Services.AddScoped<IRecommendationHistoryRepository, RecommendationHistoryRepository>();
 builder.Services.AddScoped<IReviewService, ReviewService>();
 builder.Services.AddScoped<IExtensionService, ExtensionService>();
 

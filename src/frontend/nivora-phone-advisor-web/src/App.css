@@ -125,3 +125,5 @@
   .section-heading { align-items: start; }
   .section-heading > span { margin-top: 8px; }
 }
+.evidence-quotes { grid-column: 1 / -1; margin: 4px 0 0; padding-left: 18px; font-size: 13px; color: #44514a; }
+.evidence-quotes a { color: #315d48; font-size: 12px; }

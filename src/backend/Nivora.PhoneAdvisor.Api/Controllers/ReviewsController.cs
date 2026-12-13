@@ -29,6 +29,20 @@ public sealed class ReviewsController(IReviewService reviewService) : Controller
     }
 
     [HttpGet("smartphones/{id:guid}/reviews")]
+    public async Task<IActionResult> GetReviews(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await reviewService.GetReviewsAsync(id, cancellationToken));
+        }
+        catch (KeyNotFoundException exception)
+        {
+            return NotFound(new { error = "not_found", message = exception.Message });
+        }
+    }
+
     [HttpGet("smartphones/{id:guid}/insights")]
     public async Task<IActionResult> GetInsights(
         Guid id,
@@ -36,8 +50,7 @@ public sealed class ReviewsController(IReviewService reviewService) : Controller
     {
         try
         {
-            var result = await reviewService.GetInsightsAsync(id, cancellationToken);
-            return Ok(result);
+            return Ok(await reviewService.GetInsightsAsync(id, cancellationToken));
         }
         catch (KeyNotFoundException exception)
         {

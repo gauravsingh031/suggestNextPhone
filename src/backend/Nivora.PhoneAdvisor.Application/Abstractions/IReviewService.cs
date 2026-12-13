@@ -11,4 +11,9 @@ public interface IReviewService
     Task<IReadOnlyList<ReviewCategoryResult>> GetInsightsAsync(
         Guid smartphoneId,
         CancellationToken cancellationToken);
+
+    /// <summary>Returns stored reviews only; does not call external providers.</summary>
+    Task<IReadOnlyList<ReviewDto>> GetReviewsAsync(
+        Guid smartphoneId,
+        CancellationToken cancellationToken);
 }

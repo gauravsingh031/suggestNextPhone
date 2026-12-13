@@ -45,9 +45,19 @@ type ReviewCategory = {
   neutralCount: number
   confidence: number
   supportingEvidence: string[]
+  evidenceItems?: Array<{ source: string; sourceUrl: string; sentiment: string; quote: string }>
   summary: string
 }
-type ReviewAnalysis = { analysisMode: string; categories: ReviewCategory[]; reviews: Array<{ source: string; sourceUrl: string; title: string }> }
+type ReviewAnalysis = {
+  analysisMode: string
+  isBasicAnalysis?: boolean
+  providerStatus?: string
+  providerMessage?: string | null
+  fromCache?: boolean
+  reviewsRetrievedAt?: string | null
+  categories: ReviewCategory[]
+  reviews: Array<{ source: string; sourceUrl: string; title: string }>
+}
 
 const apiBase = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:5080'
 
@@ -298,13 +308,26 @@ function ReviewsPage() {
         {error && <div className="status error">{error}</div>}
         {analysis && (
           <div className="review-results">
-            <p className="analysis-mode">{analysis.analysisMode}</p>
-            {analysis.reviews.length === 0 && <div className="status">No authorized review sources returned evidence. Insufficient evidence.</div>}
+            <p className="analysis-mode">
+              {analysis.analysisMode}
+              {analysis.isBasicAnalysis && ' — a simple keyword heuristic, less accurate than AI analysis'}
+              {analysis.fromCache && analysis.reviewsRetrievedAt && ` · stored reviews from ${new Date(analysis.reviewsRetrievedAt).toLocaleDateString()}`}
+            </p>
+            {analysis.providerStatus && analysis.providerStatus !== 'Available' && (
+              <div className="status error">Review source status: {analysis.providerStatus}. {analysis.providerMessage}</div>
+            )}
+            {analysis.reviews.length === 0 && <div className="status">{analysis.providerMessage ?? 'No review evidence was returned.'} Insufficient evidence.</div>}
             {analysis.categories.map((category) => (
               <article className="review-category" key={category.category}>
                 <div><h3>{category.category}</h3><p>{category.summary}</p></div>
                 <div className="sentiment-counts"><span>Positive {category.positiveCount}</span><span>Negative {category.negativeCount}</span><span>Neutral {category.neutralCount}</span></div>
-                {category.supportingEvidence.length > 0 && <div className="evidence-links">{category.supportingEvidence.map((source) => <a href={source} target="_blank" rel="noreferrer" key={source}>Source</a>)}</div>}
+                {category.evidenceItems && category.evidenceItems.length > 0 && (
+                  <ul className="evidence-quotes">
+                    {category.evidenceItems.map((item) => (
+                      <li key={`${item.sourceUrl}-${item.quote}`}><q>{item.quote}</q> <a href={item.sourceUrl} target="_blank" rel="noreferrer">{item.source}</a> ({item.sentiment})</li>
+                    ))}
+                  </ul>
+                )}
               </article>
             ))}
           </div>
