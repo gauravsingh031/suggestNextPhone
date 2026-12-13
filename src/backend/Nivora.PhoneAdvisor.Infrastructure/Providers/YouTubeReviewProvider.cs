@@ -29,9 +29,11 @@ public sealed class YouTubeReviewProvider(
         try
         {
             var client = httpClientFactory.CreateClient("YouTube");
-            using var searchResponse = await client.GetAsync(
-                $"{ApiRoot}/search?part=snippet&type=video&safeSearch=strict&maxResults=5&q={Uri.EscapeDataString($"{smartphoneModel} smartphone review")}&key={Uri.EscapeDataString(apiKey)}",
-                cancellationToken);
+            using var searchRequest = new HttpRequestMessage(
+                HttpMethod.Get,
+                $"{ApiRoot}/search?part=snippet&type=video&safeSearch=strict&maxResults=5&q={Uri.EscapeDataString($"{smartphoneModel} smartphone review")}");
+            searchRequest.Headers.Add("x-goog-api-key", apiKey);
+            using var searchResponse = await client.SendAsync(searchRequest, cancellationToken);
             if (!searchResponse.IsSuccessStatusCode)
             {
                 logger.LogWarning("YouTube search failed with status {StatusCode}.", (int)searchResponse.StatusCode);

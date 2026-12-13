@@ -38,10 +38,14 @@ public sealed class GeminiAnalysisProvider(
                 contents = new[] { new { parts = new[] { new { text = prompt } } } }
             };
             var client = httpClientFactory.CreateClient("Gemini");
-            using var response = await client.PostAsJsonAsync(
-                $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={Uri.EscapeDataString(apiKey)}",
-                payload,
-                cancellationToken);
+            using var request = new HttpRequestMessage(
+                HttpMethod.Post,
+                $"https://generativelanguage.googleapis.com/v1beta/models/{Uri.EscapeDataString(model)}:generateContent")
+            {
+                Content = JsonContent.Create(payload)
+            };
+            request.Headers.Add("x-goog-api-key", apiKey);
+            using var response = await client.SendAsync(request, cancellationToken);
 
             if (!response.IsSuccessStatusCode)
             {

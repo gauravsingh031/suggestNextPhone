@@ -24,6 +24,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=nivora;Username=nivora;Password=nivora_dev_password
+      Database__MigrateOnStartup: "true"
       Cors__WebOrigin: http://localhost:8081
       YouTube__ApiKey: ""
       Gemini__ApiKey: ""
