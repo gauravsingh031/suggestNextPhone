@@ -50,7 +50,7 @@ public sealed record RecommendationSearchRequest(
     int BatteryWeight,
     int GamingWeight,
     int DisplayWeight,
-    [property: Range(0, 100)] int SoftwareWeight);
+    [Range(0, 100)] int SoftwareWeight);
 
 public sealed record CategoryScoreDto(string Category, decimal? Score, string EvidenceStatus);
 

@@ -49,5 +49,5 @@ public sealed record ReviewSearchOutcome(
     string? Message = null);
 
 public sealed record ReviewSearchRequest(
-    [property: StringLength(200)] string? SmartphoneModel,
+    [StringLength(200)] string? SmartphoneModel,
     Guid? SmartphoneId);

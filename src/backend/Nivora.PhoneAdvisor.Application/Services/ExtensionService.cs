@@ -16,37 +16,54 @@ public sealed class ExtensionService(
         if (request.ProductText.Length > 8000)
             throw new ArgumentException("Product text exceeds the allowed 8000 characters.");
 
-        var normalized = System.Text.RegularExpressions.Regex.Replace(
-            request.ProductText.Trim(),
-            @"(?i)\b\d+\s*(gb|ram|storage|rom)\b",
-            " ");
-        normalized = System.Text.RegularExpressions.Regex.Replace(normalized, @"\s+", " ").Trim();
-        var modelText = System.Text.RegularExpressions.Regex.Replace(
-            normalized,
-            @"(?i)^(Samsung|Xiaomi|Redmi|Google|Pixel|OnePlus)\s+",
-            "");
+        var withoutBrand = Brand.Replace(request.ProductText.Trim(), string.Empty, 1);
+        var candidates = new List<string>();
+        foreach (var source in new[] { withoutBrand, request.ProductText })
+        {
+            var words = CleanTitle(source).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            // Longest first; fall back to shorter prefixes (listings append marketing text after the model).
+            for (var count = Math.Min(words.Length, 6); count >= 2; count--)
+                candidates.Add(string.Join(' ', words.Take(count)));
+        }
 
         SmartphoneSummaryDto? phone = null;
-        var candidates = new[]
-        {
-            modelText,
-            normalized,
-            modelText.Split(' ').Take(4).Aggregate((left, right) => $"{left} {right}")
-        }.Distinct(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var candidate in candidates)
+        foreach (var candidate in candidates.Distinct(StringComparer.OrdinalIgnoreCase))
         {
             var search = await smartphoneRepository.SearchAsync(
                 new SmartphoneSearchRequest(
                     candidate,
                     null, null, null, null, null, null, null, null,
-                    1, 10, "price"),
+                    1, 2, "price"),
                 cancellationToken);
-            phone = search.Items.FirstOrDefault();
-            if (phone is not null) break;
+            // Only accept an unambiguous match; guessing between several phones would be wrong.
+            if (search.Items.Count == 1)
+            {
+                phone = search.Items[0];
+                break;
+            }
         }
         if (phone is null) return null;
         return await GetRecommendationAsync(phone.Id, cancellationToken);
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex Brand = new(
+        @"^\s*(Samsung|Xiaomi|Google|OnePlus)\s+",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    private static readonly System.Text.RegularExpressions.Regex Bracketed = new(
+        @"[\(\[][^\)\]]*[\)\]]", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    private static readonly System.Text.RegularExpressions.Regex Memory = new(
+        @"\b\d+\s*(gb|tb)\b|\b(ram|rom|storage)\b",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>Drops bracketed text, memory/storage variants and separators, keeping the model words.</summary>
+    private static string CleanTitle(string text)
+    {
+        var cleaned = Bracketed.Replace(text, " ");
+        cleaned = Memory.Replace(cleaned, " ");
+        cleaned = System.Text.RegularExpressions.Regex.Replace(cleaned, @"[,;|/–—-]+", " ");
+        return System.Text.RegularExpressions.Regex.Replace(cleaned, @"\s+", " ").Trim();
     }
 
     public async Task<ExtensionPhoneDto?> GetRecommendationAsync(

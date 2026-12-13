@@ -2,7 +2,7 @@ namespace Nivora.PhoneAdvisor.Application.Dtos;
 using System.ComponentModel.DataAnnotations;
 
 public sealed record IdentifyPhoneRequest(
-    [property: Required][property: StringLength(8000, MinimumLength = 3)] string ProductText,
+    [Required][StringLength(8000, MinimumLength = 3)] string ProductText,
     string? PageUrl,
     string? DisplayedPrice);
 
